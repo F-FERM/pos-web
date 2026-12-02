@@ -6,16 +6,14 @@ import {
 } from "@/src/components/ui/tooltip";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
-import { AddExpenseDialog, ExpenseFormData } from "./AddShopExpenseDialogue";
+import { AddExpenseDialog } from "./AddShopExpenseDialogue";
 
 interface AddExpenseProps {
   isEdit: boolean;
   id?: string;
-  expense?: ExpenseFormData;
-  onSubmit?: (data: ExpenseFormData) => void;
 }
 
-const AddExpense = ({ isEdit, id, expense, onSubmit }: AddExpenseProps) => {
+const AddExpense = ({ isEdit, id }: AddExpenseProps) => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   return (
@@ -51,8 +49,6 @@ const AddExpense = ({ isEdit, id, expense, onSubmit }: AddExpenseProps) => {
         onOpenChange={setIsDialogOpen}
         isEdit={isEdit}
         expenseId={id}
-        expense={expense}
-        onSubmit={onSubmit}
       />
     </>
   );

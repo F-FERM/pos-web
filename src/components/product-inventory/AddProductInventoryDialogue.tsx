@@ -40,7 +40,7 @@ const round = (n: number, digits = 2) => {
 };
 const num = (v: unknown) => Number(v) || 0;
 
-const withCode = (x?: { code?: string; name?: string } | null) =>
+export const withCode = (x?: { code?: string; name?: string } | null) =>
   x ? `${x.code ? x.code + " - " : ""}${x.name ?? ""}` : undefined;
 
 const optionalAmount = z.union([z.number().min(0, "Cannot be negative"), z.literal("")]);
