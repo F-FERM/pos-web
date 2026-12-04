@@ -1,12 +1,18 @@
 "use client";
 
-import { AddCustomerDialog, CustomerFormData } from "@/src/components/customer-dues/AddCustomeDuesDialog";
+import { AddCustomerDialog } from "@/src/components/customer-dues/AddCustomeDuesDialog";
 import SearchBar from "@/src/components/common/PosSearchBar";
+import { PaginationComponent } from "@/src/components/common/PaginationComponent";
+import ErrorHandling from "@/src/components/Error/ErrorHandling";
+import FormCombobox from "@/src/components/common/form/FormCombobox";
+import FormInput from "@/src/components/common/form/FormInput";
 import { Button } from "@/src/components/ui/button";
+import { Form } from "@/src/components/ui/form";
+import { Skeleton } from "@/src/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/src/components/ui/tabs";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Camera,
-  ChevronDown,
   CircleCheck,
   LogOut,
   Minus,
@@ -16,98 +22,180 @@ import {
   ShoppingBag,
   Trash2,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
 import { LocalStorage } from "@/src/utility/localStorage";
 import { useRouter } from "next/navigation";
+import { ListProductApi } from "@/src/api/product/api/getAll";
+import { ListCategoryApi } from "@/src/api/category/api/getAll";
+import { ListCustomerApi } from "@/src/api/customer/api/getAll";
+import { Product as ApiProduct } from "@/src/interfaces/product/getAll.type";
+import { Customer } from "@/src/interfaces/customer/getAll.type";
 
-type Product = {
+/* ───────────── types & helpers ───────────── */
+
+type PosProduct = {
   id: string;
   name: string;
   category: string;
-  price: number;
-  quantity: number;
+  price: number; 
+  stock: number; 
   unit: string;
+  maxQty: number; 
+  unlimited: boolean; 
+  lowStock: number; 
+  barcode: string;
 };
 
-type PosCustomer = { id: string; name: string; mobile: string };
+type CartItem = { product: PosProduct; qty: number };
 
-const PRODUCTS: Product[] = [
-  { id: "1", name: "Fortune sunlight Sunflower Oil 1L", category: "Oil & Ghee", price: 109, quantity: 45, unit: "Pac" },
-  { id: "2", name: "aashirvaad shudh chakki atta", category: "Grains & Atta", price: 285, quantity: 30, unit: "Bag" },
-  { id: "3", name: "tata salt vacuum 1 kg", category: "Spices & Salt", price: 28, quantity: 120, unit: "Pac" },
-  { id: "4", name: "royal sona masoori rice", category: "Salt & Pulses", price: 380, quantity: 8, unit: "Bag" },
-  { id: "5", name: "toor dal premium 1kg", category: "Salt & Pulses", price: 109, quantity: 25, unit: "Kg" },
-  { id: "6", name: "tata tea premium 250", category: "Beverages", price: 135, quantity: 50, unit: "Pac" },
-  { id: "7", name: "Fortune sunlight Sunflower Oil 1L", category: "Diary & Bakers", price: 58, quantity: 18, unit: "Pac" },
-  { id: "8", name: "surf excel easy wash", category: "Households", price: 142, quantity: 32, unit: "Pac" },
-  { id: "9", name: "dettol original soap", category: "Personal Care", price: 148, quantity: 45, unit: "Pac" },
-  { id: "10", name: "colgate strong teeth", category: "Personal Care", price: 65, quantity: 45, unit: "Pac" },
-  { id: "11", name: "britannia good day", category: "Snakes & Biscuits", price: 30, quantity: 45, unit: "Pac" },
-  { id: "12", name: "catch turmeric powder", category: "Spices & Salt", price: 42, quantity: 45, unit: "Pac" },
-  { id: "13", name: "Fortune sunlight Sunflower Oil 1L", category: "Combos & Packs", price: 200, quantity: 45, unit: "Pac" },
-  { id: "14", name: "britannia good day", category: "Snakes & Biscuits", price: 30, quantity: 45, unit: "Pac" },
-  { id: "15", name: "catch turmeric powder", category: "Spices & Salt", price: 42, quantity: 45, unit: "Pac" },
-  { id: "16", name: "Fortune sunlight Sunflower Oil 1L", category: "Combos & Packs", price: 200, quantity: 45, unit: "Pac" },
-  { id: "17", name: "britannia good day", category: "Snakes & Biswwwcuits", price: 30, quantity: 45, unit: "Pac" },
-  { id: "18", name: "catch turmeric powder", category: "Spices & Swwwalt", price: 42, quantity: 45, unit: "Pac" },
-  { id: "19", name: "Fortune sunlight Sunflower Oil 1L", category: "Combowwws & Packs", price: 200, quantity: 45, unit: "Pac" },
-  { id: "20", name: "britannia good day", category: "Snakewwws & Biscuits", price: 30, quantity: 45, unit: "Pac" },
-  { id: "21", name: "catch turmeric powder", category: "Spicwwwes & Salt", price: 42, quantity: 45, unit: "Pac" },
-  { id: "22", name: "Fortune sunlight Sunflower Oil 1L", category: "Cowwwmbos & Packs", price: 200, quantity: 45, unit: "Pac" },
-  { id: "23", name: "britannia good day", category: "Snawwwwkes & Biscuits", price: 30, quantity: 45, unit: "Pac" },
-  { id: "24", name: "catch turmeric powder", category: "Spices & Swwwalt", price: 42, quantity: 45, unit: "Pac" },
-  { id: "25", name: "Fortune sunlight Sunflower Oil 1L", category: "Coddddmbos & Packs", price: 200, quantity: 45, unit: "Pac" },
-  { id: "26", name: "britannia good day", category: "Snakes & Bidddscuits", price: 30, quantity: 45, unit: "Pac" },
-  { id: "27", name: "catch turmeric powder", category: "Spices & Svvvalt", price: 42, quantity: 45, unit: "Pac" },
-  { id: "28", name: "Fortune sunlight Sunflower Oil 1L", category: "Combovvvs & Packs", price: 200, quantity: 45, unit: "Pac" },
-  
-];
+type CustomerFormValues = {
+  customerId: string; 
+  customerPhone: string;
+};
 
-// Dummy data (replace with your customer API later)
-const CUSTOMERS: PosCustomer[] = [
-  { id: "1", name: "Rahul Sharma", mobile: "9876543210" },
-  { id: "2", name: "Anita Menon", mobile: "9895012345" },
-  { id: "3", name: "Fresh Mart Traders", mobile: "9447788990" },
-  { id: "4", name: "Joseph Thomas", mobile: "9961234567" },
-  { id: "5", name: "Meera Nair", mobile: "9846098460" },
-];
+const toPosProduct = (p: ApiProduct): PosProduct => {
+  const inv = p.inventoryManagement;
+  const unlimited = !inv?.enableStockTracking || !!inv?.allowSellingWhenOutOfStock;
+  const stock = inv?.openingStock ?? 0;
+  return {
+    id: p._id,
+    name: p.basicInfo?.name ?? "-",
+    category: p.basicInfo?.categoryId?.name ?? "Uncategorized",
+    price: p.pricingAndTax?.sellingPrice ?? 0,
+    stock,
+    unit: p.basicInfo?.unitId?.symbol ?? "",
+    maxQty: unlimited ? Infinity : stock,
+    unlimited,
+    lowStock: inv?.lowStockAlert ?? 0,
+    barcode: p.basicInfo?.barcode ?? "",
+  };
+};
 
-type CartItem = { product: Product; qty: number };
+function useDebounce<T>(value: T, delay = 400) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(t);
+  }, [value, delay]);
+  return debounced;
+}
+
 const PAYMENT_MODES = ["Cash", "UPI", "Card", "Credit"] as const;
 type PaymentMode = (typeof PAYMENT_MODES)[number];
 const CURRENCY = "₹";
+const LOOKUP_PAGE = 1;
+const LOOKUP_LIMIT = 100;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-// shared look for the small inputs in the cart panel
-const customerInput =
-  "h-[30px] w-full rounded-[10px] border border-[#C0C0C0] bg-[#EDEDED] px-3 text-[12px] text-[#484848] outline-none placeholder:text-[#BFBFBF] focus:border-[#F24DEB]";
+const CUSTOMER_EMPTY: CustomerFormValues = { customerId: "", customerPhone: "" };
 const amountInput =
   "h-6 w-[108px] rounded-[10px] border border-[#C0C0C0] bg-[#EDEDED] px-2 text-right text-[12px] text-[#484848] outline-none focus:border-[#F24DEB]";
-// bigger touch target on small screens, compact on desktop
 const qtyButton =
   "flex size-8 items-center justify-center rounded-[6px] border border-[#C0C0C0] bg-[#EDEDED] text-black transition-colors hover:border-[#F24DEB] lg:size-6";
 
+/* ───────────── page ───────────── */
+
 export default function PosBillingPage() {
+  const router = useRouter();
+
+  // product filters + pagination
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("All");
- const router = useRouter();
+  const debouncedQuery = useDebounce(query.trim(), 400);
+  const [category, setCategory] = useState("All"); 
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(24);
+
   // cart state
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [customers, setCustomers] = useState<PosCustomer[]>(CUSTOMERS);
-  const [customerId, setCustomerId] = useState(""); // "" = walk-in customer
-  const [customerPhone, setCustomerPhone] = useState("");
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null); 
+  const [customerSearch, setCustomerSearch] = useState("");
+  const debouncedCustomerSearch = useDebounce(customerSearch.trim(), 400);
   const [addCustomerOpen, setAddCustomerOpen] = useState(false);
   const [discountInput, setDiscountInput] = useState("");
   const [taxInput, setTaxInput] = useState("");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("Cash");
   const [receivedInput, setReceivedInput] = useState("");
 
-  const addToCart = (product: Product) =>
+  // customer name + phone live in a react-hook-form so FormCombobox / FormInput work
+  const customerForm = useForm<CustomerFormValues>({ defaultValues: CUSTOMER_EMPTY });
+  const customerId = customerForm.watch("customerId");
+  const customerPhone = customerForm.watch("customerPhone");
+
+  /* ───────────── data ───────────── */
+
+  const { data: categoryData } = useQuery({
+    queryKey: ["categoryList"],
+    queryFn: () =>
+      ListCategoryApi({ page: LOOKUP_PAGE, limit: LOOKUP_LIMIT, search: "" }),
+  });
+  const categories: { _id: string; name: string }[] = categoryData?.data ?? [];
+
+  const { data: customerData } = useQuery({
+    queryKey: ["customerList", "pos", debouncedCustomerSearch],
+    queryFn: () =>
+      ListCustomerApi({
+        page: LOOKUP_PAGE,
+        limit: LOOKUP_LIMIT,
+        search: debouncedCustomerSearch,
+      }),
+    placeholderData: keepPreviousData,
+  });
+
+  const customers = useMemo(
+    () => (customerData?.data ?? []).filter((c) => c.isActive !== false),
+    [customerData],
+  );
+
+  const customerOptions = useMemo(
+    () => [
+     
+      ...customers.map((c) => ({
+        value: c._id,
+        label:  `${c.name} ` ,
+      })),
+    ],
+    [customers],
+  );
+
+  const categoryId = category === "All" ? undefined : category;
+
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error } = useQuery({
+    queryKey: ["productList", currentPage, pageSize, debouncedQuery, categoryId],
+    queryFn: () =>
+      ListProductApi({
+        page: currentPage,
+        limit: pageSize,
+        search: debouncedQuery,
+        categoryId,
+      }),
+    placeholderData: keepPreviousData,
+  });
+
+  const totalCount = data?.pagination?.totalCount ?? 0;
+
+  // only active products that are allowed at the POS
+  const products = useMemo(
+    () =>
+      (data?.data ?? [])
+        .filter((p) => p.isActive !== false && p.advancedInfo?.availableAtPos !== false)
+        .map(toPosProduct),
+    [data],
+  );
+
+  /* ───────────── cart actions ───────────── */
+
+  const addToCart = (product: PosProduct) =>
     setCart((prev) => {
       const found = prev.find((i) => i.product.id === product.id);
-      if (!found) return [...prev, { product, qty: 1 }];
-      if (found.qty >= product.quantity) return prev;
-      return prev.map((i) => (i.product.id === product.id ? { ...i, qty: i.qty + 1 } : i));
+      if (!found) {
+        if (product.maxQty <= 0) return prev;
+        return [...prev, { product, qty: 1 }];
+      }
+      if (found.qty >= product.maxQty) return prev;
+      return prev.map((i) =>
+        i.product.id === product.id ? { ...i, qty: i.qty + 1 } : i,
+      );
     });
 
   const changeQty = (id: string, delta: number) =>
@@ -115,38 +203,40 @@ export default function PosBillingPage() {
       prev
         .map((i) =>
           i.product.id === id
-            ? { ...i, qty: Math.min(i.product.quantity, i.qty + delta) }
+            ? { ...i, qty: Math.min(i.product.maxQty, i.qty + delta) }
             : i,
         )
         .filter((i) => i.qty > 0),
     );
 
-  const removeItem = (id: string) => setCart((prev) => prev.filter((i) => i.product.id !== id));
+  const removeItem = (id: string) =>
+    setCart((prev) => prev.filter((i) => i.product.id !== id));
 
-  // picking a customer fills in the phone number; walk-in clears it
-  const handleSelectCustomer = (id: string) => {
-    setCustomerId(id);
-    const c = customers.find((x) => x.id === id);
-    setCustomerPhone(c?.mobile ?? "");
-  };
+  // Barcode scanner: exact barcode match with a single result goes straight to the cart
+  useEffect(() => {
+    if (!debouncedQuery || isPlaceholderData || products.length !== 1) return;
+    const match = products[0];
+    if (match.barcode && match.barcode === debouncedQuery) {
+      addToCart(match);
+      setQuery("");
+      setCurrentPage(1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products, debouncedQuery, isPlaceholderData]);
 
-  // new customer from the plus dialog: add to the list and select it
-  const handleCreateCustomer = (data: CustomerFormData) => {
-    const created: PosCustomer = {
-      id: crypto.randomUUID(),
-      name: data.name,
-      mobile: data.phone ?? "",
-    };
-    // TODO: call your create-customer API here
-    setCustomers((prev) => [created, ...prev]);
-    setCustomerId(created.id);
-    setCustomerPhone(created.mobile);
+  // picking a customer fills in the phone number; clearing resets it
+  const handleSelectCustomer = (value: string) => {
+    const c = !value ? null : (customers.find((x) => x._id === value) ?? null);
+    setSelectedCustomer(c);
+    customerForm.setValue("customerId", c ? c._id : "");
+    customerForm.setValue("customerPhone", c?.phone ?? "");
   };
 
   const resetBill = () => {
     setCart([]);
-    setCustomerId("");
-    setCustomerPhone("");
+    setSelectedCustomer(null);
+    setCustomerSearch("");
+    customerForm.reset(CUSTOMER_EMPTY);
     setDiscountInput("");
     setTaxInput("");
     setReceivedInput("");
@@ -163,28 +253,13 @@ export default function PosBillingPage() {
   const handleCheckout = () => {
     if (cart.length === 0) return;
     // TODO: call your create-sale API here
-    // customer name: customers.find((c) => c.id === customerId)?.name ?? "Walk-in Customer"
+    // customer: selectedCustomer?._id (null = walk-in), phone: customerPhone
     resetBill();
   };
 
-  const categories = useMemo(
-    () => ["All", ...Array.from(new Set(PRODUCTS.map((p) => p.category)))],
-    [],
-  );
-
-  const filtered = useMemo(
-    () =>
-      PRODUCTS.filter(
-        (p) =>
-          (category === "All" || p.category === category) &&
-          p.name.toLowerCase().includes(query.trim().toLowerCase()),
-      ),
-    [category, query],
-  );
   const handleLogout = () => {
     LocalStorage.removeItem("access_token");
     router.push("/login");
-  
   };
 
   return (
@@ -196,9 +271,12 @@ export default function PosBillingPage() {
           <SearchBar
             icon={ScanBarcode}
             iconClassName="text-[#F24DEB]"
-            placeholder="Scan Barcode with scanner"
+            placeholder="Scan barcode or search product"
             value={query}
-            onSearch={setQuery}
+            onSearch={(v) => {
+              setQuery(v);
+              setCurrentPage(1);
+            }}
             className="min-w-0 max-w-none flex-1 [&_input::placeholder]:text-[#AFAFAF]"
           />
 
@@ -209,45 +287,74 @@ export default function PosBillingPage() {
         </div>
 
         {/* Category tabs: one row, scrolls sideways on every screen size */}
-        <Tabs value={category} onValueChange={setCategory} className="min-w-0">
+        <Tabs
+          value={category}
+          onValueChange={(v) => {
+            setCategory(v);
+            setCurrentPage(1);
+          }}
+          className="min-w-0"
+        >
           <TabsList
             variant="pills"
             onWheel={(e) => {
-              // mouse wheel scrolls the row sideways on desktop
               if (e.deltaY !== 0) e.currentTarget.scrollLeft += e.deltaY;
             }}
             className="h-auto w-full flex-nowrap justify-start gap-2 overflow-x-auto overflow-y-hidden bg-transparent p-0 pb-1 [scrollbar-width:thin]"
           >
+            <TabsTrigger
+              variant="category"
+              value="All"
+              className="shrink-0 whitespace-nowrap"
+            >
+              All
+            </TabsTrigger>
             {categories.map((cat) => (
               <TabsTrigger
-                key={cat}
+                key={cat._id}
                 variant="category"
-                value={cat}
+                value={cat._id}
                 className="shrink-0 whitespace-nowrap"
               >
-                {cat}
+                {cat.name}
               </TabsTrigger>
             ))}
           </TabsList>
         </Tabs>
 
         {/* Product grid */}
-        <div className="grid max-h-[60dvh] flex-1 grid-cols-[repeat(auto-fill,minmax(135px,1fr))] content-start gap-3 overflow-y-auto p-1 [scrollbar-width:thin] sm:grid-cols-[repeat(auto-fill,minmax(165px,1fr))] lg:max-h-none">
-          {filtered.length === 0 ? (
+        <div
+          className={`grid max-h-[60dvh] flex-1 grid-cols-[repeat(auto-fill,minmax(135px,1fr))] content-start gap-3 overflow-y-auto p-1 transition-opacity [scrollbar-width:thin] sm:grid-cols-[repeat(auto-fill,minmax(165px,1fr))] lg:max-h-none ${
+            isFetching && !isLoading ? "opacity-60" : ""
+          }`}
+        >
+          {isLoading ? (
+            Array.from({ length: 12 }).map((_, i) => (
+              <Skeleton key={i} className="h-[112px] w-full rounded-[10px]" />
+            ))
+          ) : isError ? (
+            <div className="col-span-full flex items-center justify-center">
+              <ErrorHandling message={(error as Error).message} />
+            </div>
+          ) : products.length === 0 ? (
             <p className="col-span-full py-12 text-center text-[12px] text-[#AFAFAF]">
               No products found.
             </p>
           ) : (
-            filtered.map((p) => {
-              const out = p.quantity <= 0;
+            products.map((p) => {
+              // out: opening stock is 0 · low: opening stock <= low stock alert
+              const out = p.stock <= 0;
+              const low = !out && p.stock <= p.lowStock;
+              // block the card when out of stock, unless selling past zero is allowed
+              const blocked = out && !p.unlimited;
               return (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => addToCart(p)}
-                  disabled={out}
+                  disabled={blocked}
                   className={`flex min-w-0 flex-col items-stretch rounded-[10px] border border-transparent bg-[#FFFFFF33] p-3 text-left shadow-[0px_0px_4px_0px_#00000040] transition-colors hover:border-primary ${
-                    out ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                    blocked ? "cursor-not-allowed opacity-60" : "cursor-pointer"
                   }`}
                 >
                   {/* Category badge */}
@@ -267,19 +374,43 @@ export default function PosBillingPage() {
                     </h6>
                   </div>
 
-                  {/* Price / pieces: always sits right under the divider */}
-                  <div className="box-content flex h-[15px] w-full items-center justify-between gap-1 pt-[10px]">
-                    <span className="shrink-0 text-[12px] font-semibold leading-[100%] tracking-[0%] text-black">
-                      ₹ {p.price}
-                    </span>
-                    <span className="truncate text-[10px] font-normal leading-[100%] tracking-[0%] text-[#AFAFAF]">
-                      {out ? "Out of stock" : `${p.quantity} ${p.unit}`}
-                    </span>
-                  </div>
+                  {/* Selling price / opening stock */}
+                <div className="flex w-full items-center justify-between gap-1 border-t-0 pt-[10px]">
+  <span className="shrink-0 text-[12px] font-semibold leading-[1.4] text-black">
+    {CURRENCY} {p.price}
+  </span>
+  <span
+    className={`truncate text-[10px] leading-[1.4] ${
+      out
+        ? "font-medium text-red-500"
+        : low
+          ? "font-medium text-yellow-600"
+          : "font-normal text-[#AFAFAF]"
+    }`}
+  >
+    {out ? "Out of stock" : `${p.stock}${p.unit ? ` ${p.unit}` : ""}`}
+  </span>
+</div>
                 </button>
               );
             })
           )}
+        </div>
+
+        {/* Pagination */}
+        <div className="shrink-0">
+          <PaginationComponent
+            currentPage={currentPage}
+            totalItems={totalCount}
+            pageSizeOptions={[12, 24, 48, 100]}
+            showItemsInfo
+            itemsPerPage={pageSize}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+          />
         </div>
       </section>
 
@@ -304,50 +435,45 @@ export default function PosBillingPage() {
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
-            {/* Customer name dropdown */}
-            <label className="flex min-w-0 flex-col gap-1.5 text-[12px] text-[#484848]">
-              Customer Name
-              <span className="relative">
-                <select
-                  value={customerId}
-                  onChange={(e) => handleSelectCustomer(e.target.value)}
-                  className={`${customerInput} appearance-none truncate pr-8`}
-                >
-                  <option value="">Customer Name</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-[#848484]" />
-              </span>
-            </label>
+          <Form {...customerForm}>
+     <div className="flex items-end gap-2">
+  {/* Customer name */}
+  <div className="min-w-0 flex-1">
+    <FormCombobox
+      label="Customer Name"
+      name="customerId"
+      placeholder="Select customer"
+      options={customerOptions}
+      value={customerId}
+      onChange={(val) => handleSelectCustomer(val as string)}
+      setSearch={setCustomerSearch}
+      valueLabel={selectedCustomer ? selectedCustomer.name : undefined}
+    />
+  </div>
 
-            {/* Phone number + add customer plus button */}
-            <div className="flex min-w-0 flex-col gap-1.5 text-[12px] text-[#484848]">
-              <label htmlFor="pos-customer-phone">Phone Number</label>
-              <div className="flex items-center gap-2">
-                <input
-                  id="pos-customer-phone"
-                  type="tel"
-                  placeholder="Optional"
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  className={customerInput}
-                />
-                <button
-                  type="button"
-                  aria-label="Add new customer"
-                  onClick={() => setAddCustomerOpen(true)}
-                  className="flex size-[30px] shrink-0 items-center justify-center rounded-[10px] bg-[#F24DEB] text-white transition-colors hover:bg-[#D93CD2]"
-                >
-                  <Plus className="size-4" />
-                </button>
-              </div>
-            </div>
-          </div>
+  {/* Phone number */}
+  <div className="min-w-0 flex-1">
+    <FormInput
+      type="tel"
+      label="Phone Number"
+      name="customerPhone"
+      placeholder="Optional"
+      value={customerPhone}
+    />
+  </div>
+
+  {/* Add customer */}
+  <Button
+    type="button"
+    size="icon"
+    aria-label="Add new customer"
+    onClick={() => setAddCustomerOpen(true)}
+    className="mb-2"
+  >
+    <Plus className="size-4" />
+  </Button>
+</div>
+          </Form>
         </div>
 
         {/* Cart items */}
@@ -372,7 +498,8 @@ export default function PosBillingPage() {
                     {product.name}
                   </h5>
                   <p className="text-[10px] text-[#848484]">
-                    {CURRENCY} {product.price} x {qty} = {CURRENCY} {round2(product.price * qty)}
+                    {CURRENCY} {product.price} x {qty} = {CURRENCY}{" "}
+                    {round2(product.price * qty)}
                   </p>
                 </div>
 
@@ -413,7 +540,9 @@ export default function PosBillingPage() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[#484848]">Subtotal</span>
-              <span className="text-[#434343]">{CURRENCY} {round2(subtotal)}</span>
+              <span className="text-[#434343]">
+                {CURRENCY} {round2(subtotal)}
+              </span>
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-[#484848]">Discount ({CURRENCY})</span>
@@ -439,7 +568,9 @@ export default function PosBillingPage() {
 
           <div className="flex items-center justify-between border-t border-[#BDBDBD] pt-3 text-[14px] font-semibold text-black">
             <span>Grand Total</span>
-            <span>{CURRENCY} {grandTotal}</span>
+            <span>
+              {CURRENCY} {grandTotal}
+            </span>
           </div>
 
           {/* Payment mode: 2x2 on tiny phones, 4 across otherwise */}
@@ -476,7 +607,9 @@ export default function PosBillingPage() {
 
               <div className="flex items-center justify-between gap-2 border-t border-[#DDB9DA] pt-2">
                 <span className="text-[#484848]">Change Due to Customer:</span>
-                <span className="font-medium text-[#484848]">{CURRENCY} {changeDue}</span>
+                <span className="font-medium text-[#484848]">
+                  {CURRENCY} {changeDue}
+                </span>
               </div>
             </div>
           )}
@@ -490,22 +623,20 @@ export default function PosBillingPage() {
             <CircleCheck className="size-[18px]" />
             Complete &amp; Bill
           </Button>
-            <button
-                onClick={handleLogout}
-                className="flex items-center gap-2 w-full px-4 py-2 mt-1 text-sm text-red-500 hover:bg-red-50 transition-colors duration-150 cursor-pointer"
-              >
-                <LogOut size={16} />
-                <span>Logout</span>
-              </button>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="mt-1 flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-sm text-red-500 transition-colors duration-150 hover:bg-red-50"
+          >
+            <LogOut size={16} />
+            <span>Logout</span>
+          </button>
         </div>
       </section>
 
-      {/* Add new customer (opened by the plus button next to the phone number) */}
-      {/* <AddCustomerDialog
-        open={addCustomerOpen}
-        onOpenChange={setAddCustomerOpen}
-        onSubmit={handleCreateCustomer}
-      /> */}
+      {/* Add new customer (plus button next to the phone number) */}
+      <AddCustomerDialog open={addCustomerOpen} onOpenChange={setAddCustomerOpen} />
     </div>
   );
 }
