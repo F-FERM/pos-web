@@ -67,9 +67,9 @@ function ExpensePage() {
   const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
 
   const { data: categoryData } = useQuery({
-    queryKey: ["categoryList", ""],
+    queryKey: ["categoryList",category],
     queryFn: () =>
-      ListCategoryApi({ page: LOOKUP_PAGE, limit: LOOKUP_LIMIT, search: "" }),
+      ListCategoryApi({ page: LOOKUP_PAGE, limit: LOOKUP_LIMIT, search: category }),
   });
   const categories: { _id: string; name: string }[] = categoryData?.data ?? [];
   const categoryNameById = useMemo(
